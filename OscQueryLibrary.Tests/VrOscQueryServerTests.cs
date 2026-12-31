@@ -61,6 +61,29 @@ public sealed class VrOscQueryServerTests : IDisposable
     }
 
     [Test]
+    public async Task ParameterThatIsAlsoAFolder_IsIncluded_AndNodesCarryTypeAndAccess()
+    {
+        const string root = """
+            {"FULL_PATH":"/","CONTENTS":{"avatar":{"FULL_PATH":"/avatar","CONTENTS":{"parameters":{"FULL_PATH":"/avatar/parameters","CONTENTS":{
+              "Hair":{"FULL_PATH":"/avatar/parameters/Hair","ACCESS":3,"TYPE":"i","VALUE":[0],"CONTENTS":{
+                "Hue":{"FULL_PATH":"/avatar/parameters/Hair/Hue","ACCESS":1,"TYPE":"f","VALUE":[0]}}},
+              "Folder":{"FULL_PATH":"/avatar/parameters/Folder","ACCESS":0,"CONTENTS":{}}}}}}}}
+            """;
+        var parameters = await EventRecorder<VrOscQueryServer.ParameterUpdateArgs>.Subscribe(_server.ParameterUpdate);
+
+        FakeMdns.Announce(_mdns, AddClient("VRChat-Client-A", IPAddress.Loopback, 5000, root));
+
+        var update = await parameters.Next();
+        string[] expected = ["/avatar/parameters/Hair", "/avatar/parameters/Hair/Hue"];
+        await Assert.That(update.Parameters.Keys.Order().ToArray()).IsEquivalentTo(expected, CollectionOrdering.Matching);
+        await Assert.That(update.Nodes.Keys.Order().ToArray()).IsEquivalentTo(expected, CollectionOrdering.Matching);
+        await Assert.That(update.Nodes[expected[0]].Type).IsEqualTo("i");
+        await Assert.That(update.Nodes[expected[0]].Access).IsEqualTo(AccessValues.ReadWrite);
+        await Assert.That(update.Nodes[expected[1]].Type).IsEqualTo("f");
+        await Assert.That(update.Nodes[expected[1]].Access).IsEqualTo(AccessValues.Read);
+    }
+
+    [Test]
     public async Task OnlyVrcClients_AreResolved()
     {
         var discovered = await EventRecorder<OscQueryServiceInfo>.Subscribe(_server.VrClientDiscovered);

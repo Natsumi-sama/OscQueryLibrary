@@ -31,7 +31,17 @@ public class VrOscQueryServer : IDisposable
 
     public struct ParameterUpdateArgs
     {
+        /// <summary>
+        /// Value of every parameter by full OSC path, null if it has none.
+        /// </summary>
         public ImmutableDictionary<string, object?> Parameters { get; init; }
+
+        /// <summary>
+        /// The same parameters as full nodes, for when the value is not enough: <see cref="OscQueryNode.Type"/> tells an
+        /// int <c>0</c> from a float <c>0</c>, <see cref="OscQueryNode.Access"/> tells if the parameter can be written.
+        /// </summary>
+        public ImmutableDictionary<string, OscQueryNode> Nodes { get; init; }
+
         public string AvatarId { get; init; }
     }
 
@@ -119,9 +129,8 @@ public class VrOscQueryServer : IDisposable
             HttpClient = _httpClient
         }, _multicastService);
 
-        // Subscribing to a fresh event completes synchronously
-        Discovery.ServiceDiscovered.SubscribeAsync(OnVrClientDiscovered).AsTask().GetAwaiter().GetResult();
-        Discovery.ServiceLost.SubscribeAsync(OnVrClientLost).AsTask().GetAwaiter().GetResult();
+        Discovery.ServiceDiscovered.Subscribe(OnVrClientDiscovered);
+        Discovery.ServiceLost.Subscribe(OnVrClientLost);
     }
 
     /// <summary>
@@ -266,10 +275,14 @@ public class VrOscQueryServer : IDisposable
         }
 
         var parameters = new Dictionary<string, object?>();
+        var nodes = new Dictionary<string, OscQueryNode>();
         foreach (var node in parametersNode.Descendants())
         {
-            if (node.Contents != null) continue;
-            parameters[node.FullPath] = node.Value is { Length: > 0 } value ? value[0] : null;
+            var hasValue = node.Value is { Length: > 0 };
+            // Only a folder. With a value it is also a parameter, e.g. "Hair" next to "Hair/Hue"
+            if (node.Contents != null && !hasValue) continue;
+            parameters[node.FullPath] = hasValue ? node.Value![0] : null;
+            nodes[node.FullPath] = node;
         }
 
         var change = root.Find("/avatar/change")?.Value;
@@ -280,6 +293,7 @@ public class VrOscQueryServer : IDisposable
         return new ParameterUpdateArgs
         {
             Parameters = parameters.ToImmutableDictionary(),
+            Nodes = nodes.ToImmutableDictionary(),
             AvatarId = avatarId
         };
     }
