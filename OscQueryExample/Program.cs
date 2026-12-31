@@ -41,15 +41,15 @@ public static class Program
             "HelloWorld", // service name
             IPAddress.Loopback // ip address for our local service
         );
-        await _localHostServer.FoundVrClient.SubscribeAsync(ipEndPoint => FoundVrcClient(ipEndPoint, _localHostServer)); // event on vrc discovery
-        await _localHostServer.ParameterUpdate.SubscribeAsync(UpdateAvailableParameters); // event on parameter list update
+        _localHostServer.FoundVrClient.Subscribe(ipEndPoint => FoundVrcClient(ipEndPoint, _localHostServer)); // event on vrc discovery
+        _localHostServer.ParameterUpdate.Subscribe(UpdateAvailableParameters); // event on parameter list update
         // optional, every client on the network. FoundVrcClient above only fires for the one currently in use.
-        await _localHostServer.VrClientDiscovered.SubscribeAsync(client =>
+        _localHostServer.VrClientDiscovered.Subscribe(client =>
         {
             _logger.Information("VRC client on network: {Client}", client);
             return Task.CompletedTask;
         });
-        await _localHostServer.VrClientLost.SubscribeAsync(client =>
+        _localHostServer.VrClientLost.Subscribe(client =>
         {
             _logger.Information("VRC client gone: {Client}", client);
             return Task.CompletedTask;

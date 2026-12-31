@@ -129,9 +129,8 @@ public class VrOscQueryServer : IDisposable
             HttpClient = _httpClient
         }, _multicastService);
 
-        // Subscribing to a fresh event completes synchronously
-        Discovery.ServiceDiscovered.SubscribeAsync(OnVrClientDiscovered).AsTask().GetAwaiter().GetResult();
-        Discovery.ServiceLost.SubscribeAsync(OnVrClientLost).AsTask().GetAwaiter().GetResult();
+        Discovery.ServiceDiscovered.Subscribe(OnVrClientDiscovered);
+        Discovery.ServiceLost.Subscribe(OnVrClientLost);
     }
 
     /// <summary>

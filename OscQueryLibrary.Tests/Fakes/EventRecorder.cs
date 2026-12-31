@@ -11,15 +11,15 @@ internal sealed class EventRecorder<T>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private readonly Channel<T> _events = Channel.CreateUnbounded<T>();
 
-    public static async Task<EventRecorder<T>> Subscribe(IAsyncMinimalEventObservable<T> observable)
+    public static Task<EventRecorder<T>> Subscribe(IAsyncMinimalEventObservable<T> observable)
     {
         var recorder = new EventRecorder<T>();
-        await observable.SubscribeAsync(value =>
+        observable.Subscribe(value =>
         {
             recorder._events.Writer.TryWrite(value);
             return Task.CompletedTask;
         });
-        return recorder;
+        return Task.FromResult(recorder);
     }
 
     public Task<T> Next() => _events.Reader.ReadAsync().AsTask().WaitAsync(Timeout);
